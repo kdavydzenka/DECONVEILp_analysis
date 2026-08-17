@@ -1,4 +1,4 @@
-setwd("/Users/katsiarynadavydzenka/Documents/PhD_AI/DECONVEILp_analysis")
+setwd("/Users/katsiarynadavydzenka/Documents/PhD_AI/bdgdm_stan/")
 
 pkgs <- c("tidyverse")
 sapply(pkgs, require, character.only = TRUE)
@@ -80,7 +80,7 @@ beta_meds <- beta_df %>%
   summarise(median = median(value, na.rm = TRUE), .groups = "drop")
 
 p_hist <- ggplot(beta_df, aes(x = value)) +
-  geom_histogram(bins = 30, colour = "grey80", fill = "lightblue3") +
+  geom_histogram(bins = 30, colour = "grey80", fill = "#b0d1d8") +
   geom_vline(data = beta_meds,
              aes(xintercept = median),
              colour = "red", 

@@ -1,18 +1,15 @@
-setwd("/Users/katsiarynadavydzenka/Documents/PhD_AI/bdgdm_stan/")
+setwd("/Users/katsiarynadavydzenka/Documents/PhD_AI/DECONVEILp_analysis/")
 pkgs <- c("tidyverse", "DESeq2", "openxlsx", "edgeR", "readr")
 sapply(pkgs, require, character.only = TRUE)
 
 # Load data
-rna_tum_lusc <- readRDS("TCGA/LUSC/rna_tumor.rds")
-cnv_tum_lusc <- readRDS("TCGA/LUSC/cnv_tumor.rds")
+rna_tum <- readRDS("TCGA/UCEC/rna_tumor.rds")
+cnv_tum <- readRDS("TCGA/UCEC/cnv_tumor.rds")
 
 oncokb <- read_tsv("TCGA/oncokb_cancerGeneList.tsv")
 
-#rna_tum_lusc <- readRDS("TCGA/LUSC/rna_tumor.rds")
-#cnv_tum_lusc <- readRDS("TCGA/LUSC/cnv_tumor.rds")
+colnames(rna_tum) <- make.unique(substr(colnames(rna_tum), 1, 16))
 
-colnames(rna_tum_lusc) <- make.unique(substr(colnames(rna_tum_lusc), 1, 16))
-#colnames(rna_tum_lusc) <- make.unique(substr(colnames(rna_tum_lusc), 1, 16))
 
 # Helper: align RNA & CNV 
 
@@ -31,49 +28,24 @@ align_rna_cnv <- function(rna_mat, cnv_mat) {
   list(rna = rna_mat, cnv = cnv_mat)
 }
 
-# Align for each subtype
-lusc_aligned <- align_rna_cnv(rna_tum_lusc, cnv_tum_lusc)
-#lusc_aligned <- align_rna_cnv(rna_tum_lusc, cnv_tum_lusc)
+# Align 
+aligned <- align_rna_cnv(rna_tum, cnv_tum)
 
-rna_lusc <- lusc_aligned$rna
-cnv_lusc <- lusc_aligned$cnv
-
-#rna_lusc <- lusc_aligned$rna
-#cnv_lusc <- lusc_aligned$cnv
-
-
-# Join LUAD + LUSC per datatype
-
-## Make sure LUAD and LUSC share the same genes for RNA
-#common_genes_rna <- intersect(rownames(rna_luad), rownames(rna_lusc))
-#rna_luad_common  <- rna_luad[common_genes_rna, , drop = FALSE]
-#rna_lusc_common  <- rna_lusc[common_genes_rna, , drop = FALSE]
-
-## Now bind samples (columns)
-#rna_tum_all <- cbind(rna_luad_common, rna_lusc_common)
-
-## Same for CNV
-#common_genes_cnv <- intersect(rownames(cnv_luad), rownames(cnv_lusc))
-#cnv_luad_common  <- cnv_luad[common_genes_cnv, , drop = FALSE]
-#cnv_lusc_common  <- cnv_lusc[common_genes_cnv, , drop = FALSE]
-
-#cnv_tum_all <- cbind(cnv_luad_common, cnv_lusc_common)
+rna <- aligned$rna
+cnv <- aligned$cnv
 
 # Ensure RNA and CNV share the same genes in the final matrices
-#common_genes_final <- intersect(rownames(rna_tum_all), rownames(cnv_tum_all))
+common_genes_final <- intersect(rownames(rna), rownames(cnv))
 
-#rna_tum_all <- rna_tum_all[common_genes_final, , drop = FALSE]
-#cnv_tum_all <- cnv_tum_all[common_genes_final, , drop = FALSE]
+rna <- rna[common_genes_final, , drop = FALSE]
+cnv <- cnv[common_genes_final, , drop = FALSE]
 
 # Keep subtype labels for downstream analyses
-#meta <- c(
-  #rep("LUAD", ncol(rna_luad_common)),
-  #rep("LUSC", ncol(rna_lusc_common))
-#)
+meta <- c(
+  rep("UCEC", ncol(rna))
+)
 
-meta <- c(rep("LUSC", ncol(rna_lusc)))
-
-names(meta) <- colnames(rna_lusc)
+names(meta) <- colnames(rna)
 meta <- as.data.frame(meta)
 colnames(meta) <- "subtype"
 
@@ -83,32 +55,32 @@ purity <- read.xlsx("TCGA/purity_TCGA.xlsx")
 colnames(purity) <- as.character(unlist(purity[2, ]))
 purity <- purity[-(1:6), ]
 
-# Keep only LUAD, ...
+# Keep only specific cancer type...
 purity <- purity[, !is.na(colnames(purity))]
 
-purity_lusc <- purity %>%
-  dplyr::filter(`Cancer type` %in% c("LUSC")) %>%
+purity_s <- purity %>%
+  dplyr::filter(`Cancer type` %in% c("UCEC")) %>%
   dplyr::mutate(
-    ABSOLUTE = suppressWarnings(as.numeric(ABSOLUTE))
+    CPE = suppressWarnings(as.numeric(CPE))
   ) %>%
-  dplyr::filter(is.finite(ABSOLUTE)) %>%   # removes NA, NaN, Inf, -Inf
-  dplyr::select(`Sample ID`, `Cancer type`, ABSOLUTE)
+  dplyr::filter(is.finite(CPE)) %>%   # removes NA, NaN, Inf, -Inf
+  dplyr::select(`Sample ID`, `Cancer type`, CPE)
 
 common_samples <- Reduce(
   intersect,
   list(
-    purity_lusc$`Sample ID`,
-    colnames(rna_lusc),
-    colnames(cnv_lusc),
+    purity_s$`Sample ID`,
+    colnames(rna),
+    colnames(cnv),
     rownames(meta)
   )
 )
 
-rna_aligned <- rna_lusc[, common_samples, drop = FALSE]
-cnv_aligned <- cnv_lusc[, common_samples, drop = FALSE]
+rna_aligned <- rna[, common_samples, drop = FALSE]
+cnv_aligned <- cnv[, common_samples, drop = FALSE]
 
 # Purity: keep only common_samples and order them the same way
-purity_aligned <- purity_lusc %>%
+purity_aligned <- purity_s %>%
   filter(`Sample ID` %in% common_samples) %>%
   arrange(match(`Sample ID`, common_samples))
 
@@ -119,17 +91,17 @@ meta_aligned <- meta_aligned[colnames(rna_aligned), , drop = FALSE]
 # Select only OncoKB panel genes
 
 # genes to keep
-drivers <- oncokb$`Hugo Symbol`
+#drivers <- oncokb$`Hugo Symbol`
 
 # subset rows by gene names
-rna_selected <- rna_aligned[rownames(rna_aligned) %in% drivers, ]
-cnv_selected <- cnv_aligned[rownames(cnv_aligned) %in% drivers, ]
+#rna_selected <- rna_aligned[rownames(rna_aligned) %in% drivers, ]
+#cnv_selected <- cnv_aligned[rownames(cnv_aligned) %in% drivers, ]
 
 # Low expression Gene filtering
-#counts <- rna_aligned
-#cpm_mat <- cpm(counts)
-#keep <- rowSums(cpm_mat > 1) >= (0.2 * ncol(counts))
-#rna_filtered <- counts[keep, ]
+counts <- rna_aligned
+cpm_mat <- cpm(counts)
+keep <- rowSums(cpm_mat > 1) >= (0.1 * ncol(counts))
+rna_selected <- counts[keep, ]
 
 # Low variance filtering - lowest 25% variance genes
 
@@ -139,26 +111,25 @@ cnv_selected <- cnv_aligned[rownames(cnv_aligned) %in% drivers, ]
 
 #sum(is.na(rownames(rna_filtered)))
 
-#common_genes <- intersect(rownames(rna_filtered),
-#                          rownames(cnv_aligned))
+common_genes <- intersect(rownames(rna_selected),rownames(cnv_aligned))
 
-#length(common_genes)
+length(common_genes)
 
-#rna_final <- rna_filtered[common_genes, , drop = FALSE]
-#cnv_final <- cnv_aligned[common_genes, , drop = FALSE]
+rna_final <- rna_selected[common_genes, , drop = FALSE]
+cnv_final <- cnv_aligned[common_genes, , drop = FALSE]
 
-#stopifnot(
-#  identical(colnames(rna_final), colnames(cnv_final)),
-#  identical(rownames(rna_final), rownames(cnv_final))
-#)
+stopifnot(
+  identical(colnames(rna_final), colnames(cnv_final)),
+  identical(rownames(rna_final), rownames(cnv_final))
+)
 
 
 # Prepare data for long format table
 
-purity <- purity_lusc %>%
+purity <- purity_s %>%
   dplyr::rename(sampleID = `Sample ID`,
                 subtype = `Cancer type`,
-                purity = ABSOLUTE) 
+                purity = CPE) 
 
 meta <- meta_aligned %>% 
   dplyr::mutate(sampleID = rownames(meta_aligned))
@@ -168,8 +139,8 @@ meta <- meta %>%
 
 # Compute size factors (DESeq2)
 
-rna_final <- rna_selected
-cnv_final <- cnv_selected
+#rna_final <- rna_selected
+#cnv_final <- cnv_aligned
 
 coldata <- data.frame(
   row.names = colnames(rna_final)
@@ -218,10 +189,10 @@ df_long_de <- counts_long %>%
 
 
 df_long_de <- df_long_de %>%
-  dplyr::mutate(subtype = factor(subtype, levels = c("LUSC")))
+  dplyr::mutate(subtype = factor(subtype, levels = c("UCEC")))
 
 #write.csv(df_long_de, file = "TCGA/lung_joint_long_de.csv", row.names = FALSE)
 
-write.csv(df_long_de, file = "TCGA/LUSC/lusc_long.csv", row.names = FALSE)
+write.csv(df_long_de, file = "TCGA/test_cancer_types/ucec_long.csv", row.names = FALSE)
 
 

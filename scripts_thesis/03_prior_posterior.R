@@ -1,6 +1,6 @@
 setwd("/Users/katsiarynadavydzenka/Documents/PhD_AI/DECONVEILp_analysis")
 
-pkgs <- c("tidyverse", "ggtext", "ggnewscale")
+pkgs <- c("tidyverse", "ggtext", "ggnewscale", "ggtext")
 sapply(pkgs, require, character.only = TRUE)
 
 ### Load data ###

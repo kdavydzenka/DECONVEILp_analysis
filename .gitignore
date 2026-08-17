@@ -1,1 +1,7 @@
 .DS-Store
+.RData
+.Rhistory
+.ipynb_checkpoints
+CRC
+TCGA
+old_bdgdm_scripts

@@ -1,7 +1,7 @@
 ### Download data from GDC portal ###
 
 rm(list=ls())
-setwd("/Users/katsiarynadavydzenka/Documents/PhD_AI/deconveilCaseStudies/TCGA/")
+setwd("/Users/katsiarynadavydzenka/Documents/PhD_AI/DECONVEILp_analysis/TCGA/")
 pkgs <- c("tidyverse", "TCGAbiolinks", "SummarizedExperiment", "sesameData", "sesame")
 sapply(pkgs, require, character.only = TRUE)
 
@@ -35,7 +35,7 @@ list_of_datasets <- c("TCGA-BRCA",
 # TCGA-BRCA - LumA/LumB, Her2, Basal
 
 
-project <- "TCGA-PAAD"
+project <- "TCGA-COAD"
 
 ## Build queries ##
 
@@ -171,7 +171,7 @@ GDCdownload(clinical_query)
 clinical_data <- TCGAbiolinks::GDCprepare_clinic(clinical_query, clinical.info = "patient")
 
 # Save data
-saveRDS(rna_tum, "BRCA/rna_tumor.RDS")
+saveRDS(rna_tum, "COAD/rna_tumor.rds")
 saveRDS(rna_norm, "BRCA/rna_normal.RDS")
 saveRDS(cnv_tum, "BRCA/cnv_tumor.RDS")
 saveRDS(clinical_data, "BRCA/clinical_full.RDS")
